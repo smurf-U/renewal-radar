@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Verify {{ acct.name }} · Renewal Radar{% endblock %}
+{% block content %}
+<p class="small"><a href="/accounts/{{ acct.account_id }}">← {{ acct.name }}</a></p>
+<h1>Verify the score</h1>
+{% if not v %}
+<p class="panel muted">Not scored yet, so there is nothing to verify.</p>
+{% else %}
+<p class="sub">
+  Recomputed just now from the stored source records as they stood on {{ v.as_of[:10] }}, with
+  <a href="/models/{{ v.model_id }}">model #{{ v.model_id }}</a>, and compared with what agent run
+  <a href="/runs">#{{ v.run_id }}</a> stored. Nothing is changed.
+</p>
+{% if v.error %}
+<p class="panel"><span class="band red">mismatch</span> {{ v.error }}</p>
+{% else %}
+<div class="panel">
+  {% if v.ok %}<span class="band green">verified</span> Every value matches what the CSM was shown.
+  {% else %}<span class="band red">mismatch</span> Some values differ from what was stored; see the rows marked below.{% endif %}
+</div>
+<div class="scroll">
+<table>
+  <tr><th>Value</th><th class="num">Stored</th><th class="num">Recomputed</th><th>Match</th></tr>
+  {% for c in v.checks %}
+  <tr><td>{{ c.what }}</td><td class="num">{{ c.stored }}</td><td class="num">{{ c.recomputed }}</td>
+      <td>{% if c.ok %}<span class="muted">yes</span>{% else %}<strong style="color:var(--red)">no</strong>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Source record · Renewal Radar{% endblock %}
+{% block content %}
+<p class="small"><a href="javascript:history.back()">← Back</a></p>
+<h1>Source record #{{ ev.raw_id }}</h1>
+<p class="sub">Exactly as received from {{ ev.source }}. The system never edits this record.</p>
+<table>
+  <tr><th>Source</th><td>{{ ev.source }}</td></tr>
+  <tr><th>Happened</th><td>{{ ev.occurred_at }}</td></tr>
+  <tr><th>Arrived</th><td>{{ ev.arrived_at }} <span class="muted small">(features only use records that had arrived by the scoring date)</span></td></tr>
+  <tr><th>Loaded</th><td>{{ ev.ingested_at }} by run #{{ ev.run_id }}</td></tr>
+  <tr><th>Status</th><td>{{ ev.status }}{% if ev.note %} · {{ ev.note }}{% endif %}</td></tr>
+  {% if sig %}
+  <tr><th>Attributed to</th><td><a href="/accounts/{{ sig.account_id }}">{{ sig.account_id }}</a> as <code>{{ sig.kind }}</code>,
+      matched by {{ sig.matched_by }}, usable from {{ sig.available_at }}</td></tr>
+  {% endif %}
+</table>
+<h2>Body</h2>
+<pre>{{ body }}</pre>
+{% endblock %}

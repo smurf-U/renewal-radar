@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Agent runs · Renewal Radar{% endblock %}
+{% block content %}
+<h1>Agent runs</h1>
+<p class="sub">Every pipeline run for this organisation. <strong>schedule</strong>: the agent on its own timer.
+  <strong>startup</strong>: the container's first run when it starts. <strong>cli</strong>: started by hand. Each run
+  loads new records, matches them to accounts, scores every account, drafts outreach for accounts that turned red and
+  alerts their CSMs.</p>
+<div class="scroll">
+<table>
+  <tr><th>Run</th><th>Trigger</th><th>System date</th><th>Status</th><th class="num">Records loaded</th>
+      <th class="num">Matched</th><th>Scored</th><th>Drafts</th><th>CSMs alerted</th><th class="num">Seconds</th></tr>
+  {% for r in runs %}
+  <tr>
+    <td>#{{ r.run_id }}</td><td>{{ r.trigger }}</td><td>{{ r.clock[:10] }}</td>
+    <td>{{ r.status }}{% if r.error %}<details class="small"><summary>error</summary><pre>{{ r.error }}</pre></details>{% endif %}</td>
+    <td class="num">{{ r.ingested }}</td><td class="num">{{ r.resolved }}</td>
+    <td class="small">{% if r.score.skipped %}<span class="muted">{{ r.score.skipped }}</span>
+      {% elif r.score.bands %}{{ r.score.scored }} · {{ r.score.newly_red }} newly red{% endif %}</td>
+    <td class="small">{% if r.drafts %}{{ (r.drafts.llm or 0) + (r.drafts.template or 0) }} new{% endif %}</td>
+    <td class="small">{% if r.notify %}{{ r.notify.notified or 0 }}{% if r.notify.failed %} ({{ r.notify.failed }} failed){% endif %}{% endif %}</td>
+    <td class="num">{{ r.seconds }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

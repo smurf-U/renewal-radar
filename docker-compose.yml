@@ -1,0 +1,50 @@
+# One command: `docker compose up -d --build`, then open http://localhost:8000
+#
+# init    first start only: generates the synthetic data, then runs the pipeline once (recorded as trigger=startup)
+# worker  the unattended agent: every RADAR_WORKER_INTERVAL_SECONDS it runs every org (recorded as trigger=schedule)
+# web     the CSM app; reads what the agent stored
+#
+# worker and web restart on their own after a crash or a Docker restart (restart: unless-stopped); a manual
+# `docker compose stop` is respected. State lives on the radar-data volume, so a restart resumes from the saved date.
+#
+# Clock modes (the synthetic data runs to 31 Dec 2026):
+#   demo        RADAR_CLOCK_STEP_DAYS=1 (default): each tick moves the system date one day; at 300s the data is done in ~7h
+#   real daily  RADAR_CLOCK_STEP_DAYS=0: follows the real calendar, one run per real day
+services:
+  init:
+    build: .
+    command: sh -c "[ -f /data/landing/tenants.json ] || radar generate; radar run --trigger startup"
+    environment: &common
+      RADAR_BASE_URL: ${RADAR_BASE_URL:-http://localhost:8000}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}          # optional; without it drafts use the template
+      RADAR_SMTP_HOST: ${RADAR_SMTP_HOST:-}              # optional; without it CSM alerts are kept in the app
+      RADAR_SMTP_PORT: ${RADAR_SMTP_PORT:-587}
+      RADAR_SMTP_USER: ${RADAR_SMTP_USER:-}
+      RADAR_SMTP_PASSWORD: ${RADAR_SMTP_PASSWORD:-}
+      RADAR_SMTP_FROM: ${RADAR_SMTP_FROM:-renewal-radar@localhost}
+    volumes: [radar-data:/data]
+
+  worker:
+    build: .
+    command: radar worker
+    environment:
+      <<: *common
+      RADAR_WORKER_INTERVAL_SECONDS: ${RADAR_WORKER_INTERVAL_SECONDS:-300}
+      RADAR_CLOCK_STEP_DAYS: ${RADAR_CLOCK_STEP_DAYS:-1}
+    volumes: [radar-data:/data]
+    depends_on:
+      init: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      RADAR_SESSION_SECRET: ${RADAR_SESSION_SECRET:-change-me-for-a-public-deploy}
+    volumes: [radar-data:/data]
+    depends_on:
+      init: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+volumes:
+  radar-data:

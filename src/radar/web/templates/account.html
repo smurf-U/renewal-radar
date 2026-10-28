@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ acct.name }} · Renewal Radar{% endblock %}
+{% block content %}
+<p class="small"><a href="/">← Worklist</a></p>
+<h1>{{ acct.name }}</h1>
+<p class="sub">
+  {{ acct.segment }} · {{ acct.plan }} · {{ acct.seats }} seats · ${{ '{:,.0f}'.format(acct.arr or 0) }} ARR ·
+  CSM {{ acct.owner_email }} · Salesforce {{ acct.account_id }}
+  {% if merged %}<br>Duplicate Salesforce records merged into this account: {{ merged|join(', ') }}{% endif %}
+</p>
+
+{% if latest %}
+<div class="panel">
+  <span class="band {{ latest.band }}">{{ 'no data' if latest.band == 'insufficient' else latest.band }}</span>
+  <strong>{{ '%.1f'|format(latest.p_churn * 100) }}%</strong> probability of churning within 90 days
+  <div class="small muted">
+    Scored {{ latest.as_of[:10] }} by agent run <a href="/runs">#{{ latest.run_id }}</a> with
+    <a href="/models/{{ latest.model_id }}">model #{{ latest.model_id }}</a> ·
+    renewal {{ features.renewal_date }} ({{ features.days_to_renewal }} days)
+  </div>
+  {% if reasons %}<ul class="reasons" style="margin-top:8px">{% for r in reasons %}<li>{{ r.text }}</li>{% endfor %}</ul>{% endif %}
+</div>
+
+{% if changes %}
+<h2>What changed since {{ changes.since[:10] }}</h2>
+<div class="panel">
+  {{ '%.1f'|format(changes.p_from * 100) }}% ({{ changes.band_from }}) → {{ '%.1f'|format(latest.p_churn * 100) }}% ({{ latest.band }})
+  {% if changes.note %}<div class="small muted">{{ changes.note }}</div>{% endif %}
+  {% if changes.drivers %}
+  <ul class="reasons" style="margin-top:6px">
+    {% for d in changes.drivers %}<li>{{ d.text }} <span class="small muted">({{ '%+.2f'|format(d.delta) }} to risk)</span></li>{% endfor %}
+  </ul>
+  {% else %}<div class="small muted">No single signal moved by much.</div>{% endif %}
+</div>
+{% endif %}
+
+<h2>How the score was computed</h2>
+<p class="sub small">
+  Each row adds to (or subtracts from) the risk in log-odds. Baseline {{ '%+.2f'|format(intercept) }} plus the rows below
+  = {{ '%+.2f'|format(intercept + detail|sum(attribute='contribution')) }} → {{ '%.1f'|format(latest.p_churn * 100) }}%.
+  Open a row to see the source records it counted, or <a href="/accounts/{{ acct.account_id }}/verify">verify</a>
+  that recomputing from those records gives the same numbers.
+</p>
+<div class="scroll">
+<table>
+  <tr><th>Signal</th><th class="num">Value</th><th class="num">Effect on risk</th><th>Source records</th></tr>
+  {% for d in detail %}
+  <tr>
+    <td>{{ d.label }}</td>
+    <td class="num">{{ d.value }}</td>
+    <td class="num" style="color: {{ 'var(--red)' if d.contribution > 0.05 else ('var(--green)' if d.contribution < -0.05 else 'var(--muted)') }}">{{ '%+.2f'|format(d.contribution) }}</td>
+    <td>
+      {% if d.events or d.raw_ids %}
+      <details><summary>{{ d.events|length + d.raw_ids|length }} record{{ 's' if (d.events|length + d.raw_ids|length) != 1 }}</summary>
+        <ul class="small">
+        {% for e in d.events %}
+          <li><a href="/events/{{ e.raw_id }}">{{ e.kind }}</a> {{ e.occurred_at[:10] }}
+            {% if e.attrs.subject %}· {{ e.attrs.subject }}{% endif %}
+            {% if e.kind == 'usage' %}· {{ e.num|int }} active users (period from {{ e.attrs.period_start[:10] }}){% endif %}
+            <span class="muted">· matched by {{ e.matched_by }}</span></li>
+        {% endfor %}
+        {% for r in d.raw_ids %}<li><a href="/events/{{ r }}">Salesforce contact record</a></li>{% endfor %}
+        </ul>
+      </details>
+      {% else %}<span class="muted small">none in window</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+
+<h2>Score history</h2>
+<div class="scroll">
+<table>
+  <tr><th>As of</th><th>Band</th><th class="num">Probability</th><th>Run</th><th>Model</th></tr>
+  {% for s in history[:30] %}
+  <tr><td>{{ s.as_of[:10] }}</td><td><span class="band {{ s.band }}">{{ s.band }}</span></td>
+      <td class="num">{{ '%.1f'|format(s.p_churn * 100) }}%</td><td>#{{ s.run_id }}</td>
+      <td><a href="/models/{{ s.model_id }}">#{{ s.model_id }}</a></td></tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<p class="panel muted">Not scored yet.</p>
+{% endif %}
+
+{% if drafts %}
+<h2>Outreach drafts</h2>
+{% for d in drafts %}
+<div class="panel" style="margin-bottom:10px">
+  <strong>{{ d.subject }}</strong> <span class="small muted">· {{ d.status }} · written by {{ d.generator }} from the {{ d.as_of[:10] }} score · to {{ d.to_email or 'no active contact' }}</span>
+  <pre style="white-space:pre-wrap">{{ d.body }}</pre>
+  <details class="small"><summary>What the writer was given</summary><pre>{{ d.inputs|tojson(indent=2) }}</pre></details>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

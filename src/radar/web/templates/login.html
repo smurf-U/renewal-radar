@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Renewal Radar{% endblock %}
+{% block content %}
+<h1>Renewal Radar</h1>
+<p class="sub">Demo sign-in: pick a customer organisation and a CSM. You will only see that organisation's data.</p>
+<div class="grid2">
+{% for tid, org in orgs.items() %}
+  <form class="panel" method="post" action="/login">
+    <input type="hidden" name="tenant" value="{{ tid }}">
+    <h2 style="margin-top:0">{{ org.name }}</h2>
+    <select name="csm" style="width:100%; padding:6px; margin-bottom:10px">
+      {% for c in org.csms %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+    </select>
+    <button class="primary">Open worklist</button>
+  </form>
+{% endfor %}
+</div>
+{% endblock %}

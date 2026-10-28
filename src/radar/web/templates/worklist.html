@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Worklist · Renewal Radar{% endblock %}
+{% block content %}
+<h1>Who to call this week</h1>
+<p class="sub">
+  Ranked by the probability of churning in the next 90 days.
+  {% if as_of %}Scored as of {{ as_of[:10] }}{% if model_id %} with <a href="/models/{{ model_id }}">model #{{ model_id }}</a>{% endif %}.{% else %}No scores yet: the agent has not scored this organisation.{% endif %}
+  Red ≥ 25%, yellow ≥ 10%.
+</p>
+<div class="pills">
+  <a href="/" class="{{ 'on' if not band }}">All ({{ counts.values()|sum }})</a>
+  {% for b, n in counts.items() %}<a href="/?band={{ b }}" class="{{ 'on' if band == b }}">{{ b|capitalize }} ({{ n }})</a>{% endfor %}
+</div>
+<div class="scroll">
+<table>
+  <tr><th class="num">#</th><th>Account</th><th>Risk</th><th>Why</th><th class="num">ARR</th><th class="num">Renewal</th></tr>
+  {% for a in accounts %}
+  <tr>
+    <td class="num muted">{{ a.rank_for_csm }}</td>
+    <td><a href="/accounts/{{ a.account_id }}">{{ a.name }}</a></td>
+    <td class="num"><span class="band {{ a.band }}">{{ 'no data' if a.band == 'insufficient' else a.band }}</span>
+      {% if a.band != 'insufficient' %}<div class="small">{{ '%.0f'|format(a.p_churn * 100) }}%</div>
+        {% set ch = a.changes %}{% if ch and (a.p_churn - ch.p_from)|abs >= 0.02 %}
+        <div class="small" style="color: {{ 'var(--red)' if a.p_churn > ch.p_from else 'var(--green)' }}"
+             title="since {{ ch.since[:10] }}">{{ '▲' if a.p_churn > ch.p_from else '▼' }} from {{ '%.0f'|format(ch.p_from * 100) }}%</div>
+        {% endif %}{% endif %}</td>
+    <td>
+      {% if a.reasons %}<ul class="reasons">{% for r in a.reasons %}<li>{{ r.text }}</li>{% endfor %}</ul>
+        {% if a.changes and a.changes.drivers and (a.p_churn - a.changes.p_from)|abs >= 0.02 %}
+        <div class="small muted">Since {{ a.changes.since[5:10] }}: {{ a.changes.drivers[0].text }}</div>{% endif %}
+      {% elif a.band == 'insufficient' %}<span class="muted">No usage, tickets or emails in 180 days. Not enough to score.</span>
+      {% else %}<span class="muted">Nothing unusual</span>{% endif %}
+    </td>
+    <td class="num">${{ '{:,.0f}'.format(a.arr or 0) }}</td>
+    <td class="num">{{ a.features.renewal_date }}<div class="small muted">{{ a.features.days_to_renewal }} day{{ '' if a.features.days_to_renewal == 1 else 's' }}</div></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">No accounts.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

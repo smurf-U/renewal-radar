@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Alerts · Renewal Radar{% endblock %}
+{% block content %}
+<h1>Your alerts</h1>
+<p class="sub">After each run, the agent emails you when accounts in your book newly turn red. Nothing is sent to the
+  customer. Without a mail server configured, the alert is kept here instead.</p>
+{% for n in alerts %}
+<div class="panel" style="margin-bottom:12px">
+  <strong>{{ n.subject }}</strong>
+  <span class="small muted">· {{ 'emailed' if n.channel == 'smtp' and n.sent_at else ('send failed: ' ~ n.error if n.error else 'kept here (no mail server configured)') }}
+    · run #{{ n.run_id }} · {{ n.created_at[:16] }}</span>
+  <pre style="white-space:pre-wrap">{{ n.body }}</pre>
+</div>
+{% else %}
+<p class="panel muted">No alerts yet. You get one when an account in your book turns red.</p>
+{% endfor %}
+{% endblock %}

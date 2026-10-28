@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Model #{{ m.model_id }} · Renewal Radar{% endblock %}
+{% block content %}
+<h1>Model #{{ m.model_id }} {% if m.status == 'rejected' %}<span class="band red">rejected</span>{% endif %}</h1>
+<p class="sub">
+  Logistic regression for this organisation only. Trained {{ m.trained_at[:16] }} at system date {{ m.clock[:10] }},
+  on {{ training.rows }} account snapshots from {{ training.from }} to {{ training.to }}
+  ({{ training.churned }} churned within 90 days, {{ '%.1f'|format(training.churn_rate * 100) }}%).
+</p>
+<p class="small muted">
+  A feature's effect on an account = weight × (value − mean) / spread. Effects plus the baseline
+  ({{ '%+.2f'|format(intercept) }}) give the log-odds of churn.
+</p>
+<div class="scroll">
+<table>
+  <tr><th>Feature</th><th class="num">Weight</th><th class="num">Mean</th><th class="num">Spread</th></tr>
+  {% for w in weights %}
+  <tr><td>{{ w.label }} <span class="muted small">{{ w.feature }}</span></td>
+      <td class="num">{{ '%+.3f'|format(w.coef) }}</td><td class="num">{{ '%.3f'|format(w.mean) }}</td>
+      <td class="num">{{ '%.3f'|format(w.std) }}</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+<h2>Validation gate</h2>
+{% if gate %}
+<div class="panel">
+  Compared with <a href="/models/{{ gate.compared_with }}">model #{{ gate.compared_with }}</a> on the
+  {{ gate.validated_on|length }} most recent labelled snapshots ({{ gate.validated_on|join(', ') }}; {{ gate.rows }}
+  account snapshots, {{ gate.churned }} churned), which this candidate was not fitted on.
+  <table style="margin-top:8px">
+    <tr><th></th><th class="num">Churners in each CSM's top {{ gate.k }}</th></tr>
+    <tr><td>Current model #{{ gate.compared_with }}</td><td class="num">{{ '%.1f'|format(gate.current_p_at_k * 100) }}%</td></tr>
+    <tr><td>This candidate</td><td class="num">{{ '%.1f'|format(gate.candidate_p_at_k * 100) }}%</td></tr>
+  </table>
+  <div class="small" style="margin-top:6px">
+    {% if gate.passed %}<strong>Passed</strong>: at least as good, within {{ '%.0f'|format(gate.tolerance * 100) }} points.
+    Promoted, then refitted on all labelled snapshots so the newest outcomes are included.
+    {% else %}<strong>Failed</strong>: worse by more than {{ '%.0f'|format(gate.tolerance * 100) }} points. Kept for the
+    record; the current model stays in use.{% endif %}
+  </div>
+</div>
+{% else %}
+<p class="panel muted small">First model for this organisation (or trained by hand), so there was nothing to compare against.</p>
+{% endif %}
+
+<h2>CSM feedback on this model's reds</h2>
+{% if feedback %}
+<div class="scroll">
+<table>
+  <tr><th>Draft decision</th><th class="num">Drafts</th></tr>
+  {% for f in feedback %}
+  <tr><td>{{ f.status }}{% if f.label %}: {{ f.label }}{% endif %}</td><td class="num">{{ f.n }}</td></tr>
+  {% endfor %}
+</table>
+</div>
+<p class="small muted">Dismissals marked "Account is not at risk" are false reds as the CSM sees them.</p>
+{% else %}
+<p class="panel muted small">No drafts from this model's scores yet.</p>
+{% endif %}
+{% endblock %}

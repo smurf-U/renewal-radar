@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Drafts · Renewal Radar{% endblock %}
+{% block content %}
+<h1>Outreach drafts</h1>
+<p class="sub">Written by the agent when one of your accounts turned red. Nothing is sent automatically:
+  approve opens it in your own mail client to edit and send; dismiss removes it from the queue and records why,
+  which is shown with the model as feedback on its reds.</p>
+{% for d in drafts %}
+<div class="panel" style="margin-bottom:12px">
+  <div><a href="/accounts/{{ d.account_id }}"><strong>{{ d.name }}</strong></a>
+    <span class="small muted">· {{ d.status }}{% if d.decided_at %} {{ d.decided_at[:16] }}{% endif %}{% if d.dismiss_reason %} ({{ reasons[d.dismiss_reason] }}){% endif %} · written by {{ d.generator }}
+    from the {{ d.as_of[:10] }} score</span></div>
+  <div class="small">To: {{ d.to_email or 'no active contact on file' }}</div>
+  <div style="margin-top:6px"><strong>{{ d.subject }}</strong></div>
+  <pre style="white-space:pre-wrap">{{ d.body }}</pre>
+  <div class="small muted">Written from: {{ d.inputs.reasons|join('; ') }}</div>
+  {% if d.status == 'pending' %}
+  <div style="margin-top:8px; display:flex; gap:8px">
+    <form method="post" action="/drafts/{{ d.draft_id }}/approve" onsubmit="window.open('{{ d.mailto }}')"><button class="primary">Approve and open in mail</button></form>
+    <form method="post" action="/drafts/{{ d.draft_id }}/dismiss" style="display:flex; gap:6px">
+      <select name="reason" required aria-label="Reason for dismissing">
+        <option value="">Reason for dismissing…</option>
+        {% for key, label in reasons.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+      <button>Dismiss</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<p class="panel muted">No drafts. The agent writes one when an account newly turns red.</p>
+{% endfor %}
+{% endblock %}
